@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: meu-caixa-postgres
+    environment:
+      POSTGRES_DB: meucaixa
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: docker
+      TZ: America/Sao_Paulo
+    # Porta 5433 no computador, para não conflitar com outro PostgreSQL na 5432.
+    ports:
+      - "5433:5432"
+    # As tabelas são criadas pelo Flyway e os dados de exemplo pela aplicação, quando a API sobe.
+    volumes:
+      - meu-caixa-dados:/var/lib/postgresql/data
+
+volumes:
+  meu-caixa-dados:

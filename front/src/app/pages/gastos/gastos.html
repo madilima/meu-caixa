@@ -1,0 +1,101 @@
+<header class="pagina-cabecalho">
+  <div>
+    <h1>Gastos</h1>
+    <p class="subtitulo">Pagamentos, saques, Pix e transferências para outras pessoas, por categoria.</p>
+  </div>
+  <div class="mes-navegacao">
+    <button type="button" aria-label="Mês anterior" (click)="navegar(-1)"><app-icone nome="esquerda" /></button>
+    <strong aria-live="polite">{{ nomeDoMes(mes()) }}</strong>
+    <button type="button" aria-label="Próximo mês" [disabled]="mes() >= mesAtual" (click)="navegar(1)">
+      <app-icone nome="direita" />
+    </button>
+  </div>
+</header>
+
+<app-avisos [avisos]="avisos" />
+
+@if (relatorio(); as relatorio) {
+  <section class="indicadores">
+    <article class="indicador destaque">
+      <div class="indicador-topo">
+        Total gasto
+        <span class="indicador-icone"><app-icone nome="gastos" /></span>
+      </div>
+      <div class="indicador-valor">{{ relatorio.total | currency }}</div>
+      <div class="indicador-rodape">{{ relatorio.categorias.length }} categoria(s) com gastos</div>
+    </article>
+
+    <article class="indicador">
+      <div class="indicador-topo">Comparado ao mês anterior</div>
+      <div class="indicador-valor">
+        @if (relatorio.variacao === null) {
+          —
+        } @else {
+          <!-- Gastar mais é pior: seta e texto dizem o sentido; a cor só reforça. -->
+          <span class="variacao" [class.pior]="relatorio.variacao > 0" [class.melhor]="relatorio.variacao < 0">
+            <app-icone [nome]="relatorio.variacao > 0 ? 'sobe' : 'desce'" [tamanho]="20" />
+            {{ relatorio.variacao > 0 ? '+' : '' }}{{ relatorio.variacao | number: '1.1-1' }}%
+          </span>
+        }
+      </div>
+      <div class="indicador-rodape">
+        Em {{ nomeDoMes(mesAnterior()) }}: <span class="valor">{{ relatorio.totalMesAnterior | currency }}</span>
+        @if (mes() === mesAtual) {
+          · mês em andamento
+        }
+      </div>
+    </article>
+
+    <article class="indicador">
+      <div class="indicador-topo">Maior categoria</div>
+      <div class="indicador-valor">{{ maiorCategoria()?.nome ?? '—' }}</div>
+      <div class="indicador-rodape">
+        @if (maiorCategoria(); as maior) {
+          <span class="valor">{{ maior.valor | currency }}</span> · {{ maior.percentual | number: '1.1-1' }}% do total
+        } @else {
+          Sem gastos no mês
+        }
+      </div>
+    </article>
+  </section>
+
+  <div class="grade-2">
+    <section class="card">
+      <div class="card-cabecalho">
+        <div>
+          <h2>Por categoria</h2>
+          <p>Valor e fatia de cada categoria no total do mês</p>
+        </div>
+      </div>
+      <app-gastos-barras [categorias]="relatorio.categorias" />
+    </section>
+
+    <section class="card">
+      <div class="card-cabecalho">
+        <div>
+          <h2>Maiores gastos</h2>
+          <p>Os 5 lançamentos de maior valor no mês</p>
+        </div>
+      </div>
+      <div class="tabela-container">
+        <table>
+          <tbody>
+            @for (lancamento of relatorio.maioresGastos; track lancamento.id) {
+              <tr>
+                <td>
+                  <div class="celula-principal">
+                    <strong>{{ lancamento.descricao }}</strong>
+                    <span>{{ lancamento.dataHora | date: 'dd/MM' }} · {{ lancamento.categoria | rotulo }}</span>
+                  </div>
+                </td>
+                <td class="numero">{{ lancamento.valor | currency }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="2" class="vazio">Nenhum gasto neste mês</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+}

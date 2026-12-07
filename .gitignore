@@ -1,0 +1,27 @@
+### Sistema ###
+.DS_Store
+Thumbs.db
+
+### IDEs ###
+.idea
+*.iws
+*.iml
+*.ipr
+.vscode/
+.settings
+.project
+.classpath
+.factorypath
+
+### Back (Spring Boot / Maven) ###
+back/target/
+back/HELP.md
+back/.mvn/wrapper/maven-wrapper.jar
+
+### Front (Angular) ###
+front/node_modules/
+front/dist/
+front/.angular/
+
+### Claude Code (configuração local) ###
+.claude/

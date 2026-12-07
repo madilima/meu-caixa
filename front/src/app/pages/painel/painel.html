@@ -1,0 +1,158 @@
+@if (resumo(); as resumo) {
+  <header class="pagina-cabecalho">
+    <div>
+      <h1>Olá, {{ primeiroNome() }}</h1>
+      <p class="subtitulo">Sua vida financeira em {{ hoje | date: "d 'de' MMMM 'de' y" }}</p>
+    </div>
+    <div class="pagina-acoes">
+      <a class="botao secundario" routerLink="/investimentos"><app-icone nome="investimentos" [tamanho]="16" /> Investir</a>
+      <a class="botao" routerLink="/transferir"><app-icone nome="pix" [tamanho]="16" /> Fazer Pix</a>
+    </div>
+  </header>
+
+  <app-avisos [avisos]="avisos" />
+
+  <section class="indicadores">
+    <article class="indicador destaque">
+      <div class="indicador-topo">
+        Patrimônio
+        <span class="indicador-icone"><app-icone nome="cofre" /></span>
+      </div>
+      <div class="indicador-valor">{{ resumo.patrimonio | currency }}</div>
+      <div class="indicador-rodape">Contas + investimentos (valor líquido)</div>
+    </article>
+
+    <article class="indicador">
+      <div class="indicador-topo">
+        Saldo em contas
+        <span class="indicador-icone"><app-icone nome="contas" /></span>
+      </div>
+      <div class="indicador-valor">{{ resumo.saldoEmContas | currency }}</div>
+      <div class="indicador-rodape">{{ contasAtivas().length }} conta(s) ativa(s)</div>
+    </article>
+
+    <article class="indicador">
+      <div class="indicador-topo">
+        Investido
+        <span class="indicador-icone"><app-icone nome="investimentos" /></span>
+      </div>
+      <div class="indicador-valor">{{ resumo.investido | currency }}</div>
+      <div class="indicador-rodape">Se resgatado hoje, já sem o IR</div>
+    </article>
+
+    <article class="indicador">
+      <div class="indicador-topo">
+        Resultado de {{ nomeDoMes(resumo.mesAtual.mes, true) }}
+        <span class="indicador-icone" [class.perigo]="resumo.mesAtual.resultado < 0" [class.sucesso]="resumo.mesAtual.resultado >= 0">
+          <app-icone [nome]="resumo.mesAtual.resultado < 0 ? 'desce' : 'sobe'" />
+        </span>
+      </div>
+      <div class="indicador-valor">{{ resumo.mesAtual.resultado | currency }}</div>
+      <div class="indicador-rodape">
+        <span class="valor">{{ resumo.mesAtual.entradas | currency }}</span> entraram ·
+        <span class="valor">{{ resumo.mesAtual.saidas | currency }}</span> saíram
+      </div>
+    </article>
+  </section>
+
+  <div class="grade-2">
+    <section class="card">
+      <div class="card-cabecalho">
+        <div>
+          <h2>Entradas e saídas</h2>
+          <p>Últimos 6 meses. Transferências entre suas contas e investimentos não entram.</p>
+        </div>
+      </div>
+      <app-grafico-fluxo [fluxo]="resumo.fluxoMensal" />
+    </section>
+
+    <section class="card">
+      <div class="card-cabecalho">
+        <div>
+          <h2>Gastos de {{ nomeDoMes(resumo.mesAtual.mes) }}</h2>
+          <p>Por categoria, do maior para o menor</p>
+        </div>
+        <a class="botao secundario pequeno" routerLink="/gastos">Ver relatório</a>
+      </div>
+      <app-gastos-barras [categorias]="resumo.gastosDoMes" [limite]="6" />
+    </section>
+  </div>
+
+  <div class="grade-2">
+    <section class="card">
+      <div class="card-cabecalho">
+        <div>
+          <h2>Minhas contas</h2>
+          <p>Agência 0001</p>
+        </div>
+        <a class="botao secundario pequeno" routerLink="/contas">Extrato</a>
+      </div>
+      @if (resumo.contas.length) {
+        <ul class="lista-compacta">
+          @for (conta of resumo.contas; track conta.id) {
+            <li>
+              <div class="celula-principal">
+                <strong>Conta {{ conta.tipo | rotulo }}</strong>
+                <span>{{ conta.numero }} · {{ conta.status | rotulo }}</span>
+              </div>
+              <div class="celula-principal" style="text-align: right; min-width: 0">
+                <strong class="valor">{{ conta.saldo | currency }}</strong>
+                @if (conta.limite > 0) {
+                  <span>Disponível {{ conta.saldoDisponivel | currency }}</span>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="vazio-bloco">
+          <p>Este cliente ainda não tem conta.</p>
+          <a class="botao" routerLink="/contas">Abrir conta</a>
+        </div>
+      }
+    </section>
+
+    <section class="card">
+      <div class="card-cabecalho">
+        <div>
+          <h2>Últimas movimentações</h2>
+          <p>De todas as contas</p>
+        </div>
+      </div>
+      <div class="tabela-container">
+        <table>
+          <tbody>
+            @for (lancamento of resumo.ultimosLancamentos; track lancamento.id) {
+              <tr>
+                <td>
+                  <div class="celula-principal">
+                    <strong>{{ lancamento.descricao }}</strong>
+                    <span>{{ lancamento.dataHora | date: "dd/MM 'às' HH:mm" }} · {{ lancamento.categoria | rotulo }}</span>
+                  </div>
+                </td>
+                <td class="numero" [class.credito]="lancamento.natureza === 'CREDITO'">
+                  {{ lancamento.natureza === 'CREDITO' ? '+' : '−' }} {{ lancamento.valor | currency }}
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="2" class="vazio">Nenhuma movimentação ainda</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+} @else {
+  <header class="pagina-cabecalho">
+    <div>
+      <h1>Painel</h1>
+      <p class="subtitulo">Carregando…</p>
+    </div>
+  </header>
+  <app-avisos [avisos]="avisos" />
+  @if (clienteAtual.erro()) {
+    <p class="mensagem erro">{{ clienteAtual.erro() }}</p>
+  }
+}

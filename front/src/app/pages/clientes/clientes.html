@@ -1,0 +1,83 @@
+<header class="pagina-cabecalho">
+  <div>
+    <h1>Clientes</h1>
+    <p class="subtitulo">Quem tem conta no Meu Caixa. Escolha um para ver o banco do ponto de vista dele.</p>
+  </div>
+  @if (!formularioAberto()) {
+    <button (click)="formularioAberto.set(true)"><app-icone nome="mais" [tamanho]="16" /> Novo cliente</button>
+  }
+</header>
+
+<app-avisos [avisos]="avisos" />
+
+@if (formularioAberto()) {
+  <section class="card">
+    <div class="card-cabecalho">
+      <div>
+        <h2>Novo cliente</h2>
+        <p>O CPF é conferido pelos dígitos verificadores. CPF e e-mail não podem se repetir.</p>
+      </div>
+    </div>
+    <form class="card-conteudo" (ngSubmit)="cadastrar()">
+      <div class="campos">
+        <label>
+          Nome
+          <input name="nome" [(ngModel)]="novo.nome" required placeholder="Nome completo" />
+        </label>
+        <label>
+          CPF
+          <input name="cpf" [(ngModel)]="novo.cpf" required placeholder="000.000.000-00" inputmode="numeric" />
+        </label>
+        <label>
+          E-mail
+          <input name="email" type="email" [(ngModel)]="novo.email" required placeholder="nome@email.com" />
+        </label>
+      </div>
+      <div class="acoes-formulario">
+        <button type="button" class="secundario" (click)="formularioAberto.set(false)">Cancelar</button>
+        <button type="submit">Cadastrar cliente</button>
+      </div>
+    </form>
+  </section>
+}
+
+<section class="card">
+  <div class="tabela-container">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Cliente</th>
+          <th scope="col">CPF</th>
+          <th scope="col">Cliente desde</th>
+          <th scope="col"><span class="sr-only">Ações</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (cliente of clienteAtual.clientes(); track cliente.id) {
+          <tr>
+            <td>
+              <div class="pessoa">
+                <span class="avatar">{{ iniciais(cliente.nome) }}</span>
+                <div class="celula-principal">
+                  <strong>{{ cliente.nome }}</strong>
+                  <span>{{ cliente.email }}</span>
+                </div>
+              </div>
+            </td>
+            <td class="mono">{{ emCpf(cliente.cpf) }}</td>
+            <td>{{ cliente.dataCadastro | date: 'dd/MM/yyyy' }}</td>
+            <td class="acoes">
+              @if (cliente.id === clienteAtual.atual()?.id) {
+                <span class="tag sucesso com-ponto">Acessando</span>
+              } @else {
+                <button class="secundario pequeno" (click)="acessar(cliente)">Acessar</button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="4" class="vazio">Nenhum cliente cadastrado</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

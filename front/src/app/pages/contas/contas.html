@@ -1,0 +1,206 @@
+<header class="pagina-cabecalho">
+  <div>
+    <h1>Contas e extrato</h1>
+    <p class="subtitulo">Movimente suas contas e acompanhe cada lançamento.</p>
+  </div>
+  @if (!abrindo()) {
+    <button (click)="abrindo.set(true)"><app-icone nome="mais" [tamanho]="16" /> Abrir conta</button>
+  }
+</header>
+
+<app-avisos [avisos]="avisos" />
+
+@if (abrindo()) {
+  <section class="card">
+    <div class="card-cabecalho">
+      <div>
+        <h2>Abrir conta</h2>
+        <p>Cada cliente pode ter uma conta ativa de cada tipo.</p>
+      </div>
+    </div>
+    <form class="card-conteudo" (ngSubmit)="abrirConta()">
+      <div class="campos">
+        <label>
+          Tipo
+          <select name="tipo" [(ngModel)]="nova.tipo">
+            <option value="CORRENTE">Corrente — paga contas e tem cheque especial</option>
+            <option value="POUPANCA">Poupança — para guardar, sem limite</option>
+          </select>
+        </label>
+        @if (nova.tipo === 'CORRENTE') {
+          <label>
+            Limite do cheque especial (R$)
+            <input name="limite" type="number" min="0" max="10000" step="50" [(ngModel)]="nova.limite" />
+          </label>
+        }
+      </div>
+      <div class="acoes-formulario">
+        <button type="button" class="secundario" (click)="abrindo.set(false)">Cancelar</button>
+        <button type="submit">Abrir conta</button>
+      </div>
+    </form>
+  </section>
+}
+
+@if (contas().length) {
+  <div class="contas">
+    @for (conta of contas(); track conta.id) {
+      <button
+        type="button"
+        class="conta-cartao"
+        [class.selecionada]="conta.id === selecionadaId()"
+        [class.encerrada]="conta.status === 'ENCERRADA'"
+        [attr.aria-pressed]="conta.id === selecionadaId()"
+        (click)="selecionar(conta)"
+      >
+        <span class="conta-topo">
+          <strong>Conta {{ conta.tipo | rotulo }}</strong>
+          <span class="tag com-ponto" [class]="conta.status">{{ conta.status | rotulo }}</span>
+        </span>
+        <span class="conta-numero">Ag. {{ conta.agencia }} · Conta {{ conta.numero }}</span>
+        <span class="conta-saldo">{{ conta.saldo | currency }}</span>
+        <span class="conta-rodape">
+          @if (conta.tipo === 'CORRENTE') {
+            <span>Limite {{ conta.limite | currency }}</span>
+            <span>Disponível {{ conta.saldoDisponivel | currency }}</span>
+          } @else {
+            <span>Sem cheque especial</span>
+          }
+        </span>
+      </button>
+    }
+  </div>
+} @else if (!abrindo()) {
+  <section class="card">
+    <div class="vazio-bloco">
+      <p>{{ clienteAtual.atual()?.nome }} ainda não tem conta.</p>
+      <button (click)="abrindo.set(true)">Abrir a primeira conta</button>
+    </div>
+  </section>
+}
+
+@if (selecionada(); as conta) {
+  @if (conta.status === 'ATIVA') {
+    <section class="card">
+      <div class="card-cabecalho">
+        <div class="segmentos" role="group" aria-label="Operação">
+          @for (item of operacoes; track item.valor) {
+            @if (conta.tipo === 'CORRENTE' || (item.valor !== 'pagar' && item.valor !== 'limite')) {
+              <button
+                type="button"
+                [class.ativo]="operacao === item.valor"
+                [attr.aria-pressed]="operacao === item.valor"
+                (click)="escolherOperacao(item.valor)"
+              >
+                {{ item.rotulo }}
+              </button>
+            }
+          }
+        </div>
+        <button class="perigo pequeno" (click)="encerrar(conta)">Encerrar conta</button>
+      </div>
+      <form class="card-conteudo" (ngSubmit)="executar()">
+        <div class="campos">
+          @if (operacao === 'pagar') {
+            <label>
+              Descrição
+              <input name="descricao" [(ngModel)]="form.descricao" required placeholder="Ex.: Conta de luz" />
+            </label>
+            <label>
+              Categoria
+              <select name="categoria" [(ngModel)]="form.categoria">
+                @for (categoria of categorias; track categoria) {
+                  <option [value]="categoria">{{ categoria | rotulo }}</option>
+                }
+              </select>
+            </label>
+          }
+          @if (operacao === 'depositar') {
+            <label>
+              Descrição (opcional)
+              <input name="descricao" [(ngModel)]="form.descricao" placeholder="Ex.: Salário" />
+            </label>
+          }
+          <label>
+            {{ operacao === 'limite' ? 'Novo limite (R$)' : 'Valor (R$)' }}
+            <input name="valor" type="number" min="0" step="0.01" [(ngModel)]="form.valor" required placeholder="0,00" />
+          </label>
+        </div>
+        @if (operacao === 'limite') {
+          <p class="ajuda">Entre R$ 0 e R$ 10.000. Não pode ficar abaixo do que já está sendo usado do cheque especial.</p>
+        } @else if (operacao !== 'depositar') {
+          <p class="ajuda">Disponível agora: <span class="valor">{{ conta.saldoDisponivel | currency }}</span></p>
+        }
+        <div class="acoes-formulario">
+          <button type="submit">Confirmar</button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <section class="card">
+    <div class="card-cabecalho">
+      <div>
+        <h2>Extrato da conta {{ conta.numero }}</h2>
+        @if (extrato(); as extrato) {
+          <p>
+            Entradas <span class="valor">{{ extrato.totalEntradas | currency }}</span> ·
+            Saídas <span class="valor">{{ extrato.totalSaidas | currency }}</span>
+          </p>
+        }
+      </div>
+      <div class="segmentos" role="group" aria-label="Período">
+        @for (dias of periodos; track dias) {
+          <button
+            type="button"
+            [class.ativo]="periodo === dias"
+            [attr.aria-pressed]="periodo === dias"
+            (click)="escolherPeriodo(dias)"
+          >
+            {{ dias }} dias
+          </button>
+        }
+      </div>
+    </div>
+    <div class="tabela-container">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Data</th>
+            <th scope="col">Descrição</th>
+            <th scope="col">Categoria</th>
+            <th scope="col" class="numero">Valor</th>
+            <th scope="col" class="numero">Saldo</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (lancamento of extrato()?.lancamentos ?? []; track lancamento.id) {
+            <tr>
+              <td class="data">{{ lancamento.dataHora | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td>
+                <div class="celula-principal">
+                  <strong>{{ lancamento.descricao }}</strong>
+                  <span>
+                    {{ lancamento.tipo | rotulo }}
+                    @if (lancamento.contraparte) {
+                      · {{ lancamento.natureza === 'CREDITO' ? 'de' : 'para' }} {{ lancamento.contraparte }}
+                    }
+                  </span>
+                </div>
+              </td>
+              <td><span class="tag" [class]="lancamento.categoria">{{ lancamento.categoria | rotulo }}</span></td>
+              <td class="numero" [class.credito]="lancamento.natureza === 'CREDITO'">
+                {{ lancamento.natureza === 'CREDITO' ? '+' : '−' }} {{ lancamento.valor | currency }}
+              </td>
+              <td class="numero">{{ lancamento.saldoApos | currency }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="vazio">Nenhum lançamento nos últimos {{ periodo }} dias</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

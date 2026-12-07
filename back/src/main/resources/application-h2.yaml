@@ -1,0 +1,9 @@
+# Perfil para rodar sem Docker: banco H2 em memória, no modo de compatibilidade
+# com PostgreSQL. Os dados são recriados a cada vez que a aplicação sobe.
+#   ./mvnw spring-boot:run -Dspring-boot.run.profiles=h2
+spring:
+  datasource:
+    # LOCK_TIMEOUT: quanto uma operação espera a trava de uma conta (SELECT ... FOR UPDATE).
+    url: jdbc:h2:mem:meucaixa;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;LOCK_TIMEOUT=10000
+    username: sa
+    password:

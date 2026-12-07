@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: meu-caixa
+
+  # Valores padrão batem com o docker-compose.yaml da raiz (porta 5433, para não
+  # conflitar com outro PostgreSQL na 5432). Em outro ambiente, basta definir
+  # as variáveis DB_URL, DB_USER e DB_PASSWORD.
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/meucaixa}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:docker}
+
+  jpa:
+    # As tabelas são criadas pelo Flyway (db/migration). O Hibernate só confere
+    # se as entidades batem com o banco e falha na subida se algo estiver diferente.
+    hibernate:
+      ddl-auto: validate
+    # Toda leitura de relacionamentos acontece dentro dos services (@Transactional),
+    # então não precisamos manter a sessão do banco aberta durante a resposta HTTP.
+    open-in-view: false
+
+app:
+  # "Agora" do banco: usado nos lançamentos, no limite noturno do Pix e no
+  # rendimento dos investimentos.
+  fuso-horario: America/Sao_Paulo
+  # Na primeira subida (banco vazio), cria clientes, contas e seis meses de
+  # movimentações de exemplo. Ver config/DadosIniciais.java.
+  dados-iniciais: true
+  cors:
+    origens-permitidas: http://localhost:4200

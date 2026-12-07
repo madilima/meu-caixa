@@ -1,0 +1,168 @@
+<header class="pagina-cabecalho">
+  <div>
+    <h1>Investimentos</h1>
+    <p class="subtitulo">Juros compostos por dia corrido e Imposto de Renda pela tabela regressiva.</p>
+  </div>
+</header>
+
+<app-avisos [avisos]="avisos" />
+
+<section class="indicadores">
+  <article class="indicador destaque">
+    <div class="indicador-topo">
+      Valor líquido hoje
+      <span class="indicador-icone"><app-icone nome="investimentos" /></span>
+    </div>
+    <div class="indicador-valor">{{ totalLiquido() | currency }}</div>
+    <div class="indicador-rodape">Se resgatar tudo agora</div>
+  </article>
+  <article class="indicador">
+    <div class="indicador-topo">Total aplicado</div>
+    <div class="indicador-valor">{{ totalAplicado() | currency }}</div>
+    <div class="indicador-rodape">{{ ativos().length }} investimento(s) ativo(s)</div>
+  </article>
+  <article class="indicador">
+    <div class="indicador-topo">Rendimento bruto</div>
+    <div class="indicador-valor">{{ totalRendimento() | currency }}</div>
+    <div class="indicador-rodape">Acumulado até hoje</div>
+  </article>
+  <article class="indicador">
+    <div class="indicador-topo">IR previsto</div>
+    <div class="indicador-valor">{{ totalImposto() | currency }}</div>
+    <div class="indicador-rodape">Cai conforme o tempo aplicado</div>
+  </article>
+</section>
+
+<h2 style="margin-bottom: 12px">Onde investir</h2>
+<div class="produtos">
+  @for (produto of produtos(); track produto.codigo) {
+    <article class="produto" [class.selecionado]="produtoEscolhido()?.codigo === produto.codigo">
+      <h3>{{ produto.nome }}</h3>
+      <div class="produto-taxa">{{ produto.taxaAnual | percent: '1.2-2' }} <small>ao ano</small></div>
+      <div class="tags">
+        <span class="tag">{{ produto.carenciaDias ? 'Carência de ' + produto.carenciaDias + ' dias' : 'Liquidez diária' }}</span>
+        <span class="tag" [class.sucesso]="produto.isentoIr">{{ produto.isentoIr ? 'Isento de IR' : 'IR regressivo' }}</span>
+      </div>
+      <p>{{ produto.descricao }}. Mínimo de <span class="valor">{{ produto.valorMinimo | currency }}</span>.</p>
+      <button class="secundario pequeno" (click)="escolher(produto)">Simular e investir</button>
+    </article>
+  }
+</div>
+
+@if (produtoEscolhido(); as produto) {
+  <section class="card">
+    <div class="card-cabecalho">
+      <div>
+        <h2>Investir em {{ produto.nome }}</h2>
+        <p>O valor sai da conta escolhida na hora da aplicação.</p>
+      </div>
+      <button class="fantasma pequeno" (click)="produtoEscolhido.set(null)">Fechar</button>
+    </div>
+    <form class="card-conteudo" (ngSubmit)="aplicar()">
+      <div class="campos">
+        <label>
+          Conta
+          <select name="conta" [(ngModel)]="aplicacao.contaId">
+            @for (conta of contasAtivas(); track conta.id) {
+              <option [ngValue]="conta.id">{{ conta.tipo | rotulo }} {{ conta.numero }} · {{ conta.saldoDisponivel | currency }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Valor (R$)
+          <input name="valor" type="number" [min]="produto.valorMinimo" step="0.01" [(ngModel)]="aplicacao.valor" (ngModelChange)="simular()" required />
+        </label>
+        <label>
+          Simular por
+          <select name="dias" [(ngModel)]="aplicacao.dias" (ngModelChange)="simular()">
+            @for (prazo of prazos; track prazo.dias) {
+              <option [ngValue]="prazo.dias">{{ prazo.rotulo }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      @if (simulacao(); as simulacao) {
+        <div class="simulacao" aria-live="polite">
+          <div><span>Rendimento bruto</span><strong>{{ simulacao.rendimentoBruto | currency }}</strong></div>
+          <div><span>IR ({{ simulacao.aliquotaIr | percent: '1.1-1' }})</span><strong>− {{ simulacao.imposto | currency }}</strong></div>
+          <div><span>Você recebe</span><strong>{{ simulacao.valorLiquido | currency }}</strong></div>
+        </div>
+      }
+
+      <div class="acoes-formulario">
+        <button type="submit" [disabled]="!contasAtivas().length">Aplicar</button>
+      </div>
+    </form>
+  </section>
+}
+
+<section class="card">
+  <div class="card-cabecalho">
+    <h2>Minha carteira</h2>
+    <div class="segmentos" role="group" aria-label="Filtrar por status">
+      @for (item of filtros; track item.valor) {
+        <button type="button" [class.ativo]="filtro === item.valor" [attr.aria-pressed]="filtro === item.valor" (click)="filtrar(item.valor)">
+          {{ item.rotulo }}
+        </button>
+      }
+    </div>
+  </div>
+  <div class="tabela-container">
+    <table class="compacta">
+      <thead>
+        <tr>
+          <th scope="col">Produto</th>
+          <th scope="col">Aplicado em</th>
+          <th scope="col" class="numero">Aplicado</th>
+          <th scope="col" class="numero">Rendimento</th>
+          <th scope="col" class="numero">IR</th>
+          <th scope="col" class="numero">Líquido</th>
+          <th scope="col"><span class="sr-only">Ações</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (investimento of carteira(); track investimento.id) {
+          <tr>
+            <td>
+              <div class="celula-principal">
+                <strong>{{ investimento.produtoNome }}</strong>
+                <span>{{ investimento.taxaAnual | percent: '1.2-2' }} a.a. · conta&nbsp;{{ investimento.contaNumero }}</span>
+              </div>
+            </td>
+            <td class="data">
+              <div class="celula-principal" style="min-width: 0">
+                <strong>{{ investimento.dataAplicacao | date: 'dd/MM/yyyy' }}</strong>
+                <span>{{ investimento.diasAplicados }} dia(s)</span>
+              </div>
+            </td>
+            <td class="numero">{{ investimento.valorAplicado | currency }}</td>
+            <td class="numero">{{ investimento.rendimentoBruto | currency }}</td>
+            <td class="numero">
+              <div class="celula-principal" style="min-width: 0">
+                <span class="valor" style="color: var(--texto); font-size: 14px">{{ investimento.imposto | currency }}</span>
+                <span>alíquota {{ investimento.aliquotaIr | percent: '1.1-1' }}</span>
+              </div>
+            </td>
+            <td class="numero">{{ investimento.valorLiquido | currency }}</td>
+            <td class="acoes">
+              @if (investimento.status === 'RESGATADO') {
+                <span class="tag">Resgatado em {{ investimento.dataResgate | date: 'dd/MM/yyyy' }}</span>
+              } @else if (investimento.liberado) {
+                <button class="pequeno" (click)="resgatar(investimento)">Resgatar</button>
+              } @else {
+                <span class="tag alerta" [attr.title]="'Carência até ' + (investimento.dataLiberacao | date: 'dd/MM/yyyy')">
+                  Libera em {{ investimento.dataLiberacao | date: 'dd/MM/yyyy' }}
+                </span>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="7" class="vazio">Nenhum investimento {{ filtro === 'RESGATADO' ? 'resgatado' : filtro === 'ATIVO' ? 'ativo' : '' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

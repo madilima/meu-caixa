@@ -1,0 +1,1096 @@
+{
+  "info": {
+    "name": "Meu Caixa",
+    "description": "API do Meu Caixa (banco digital e controle financeiro). Rode as pastas em ordem: cada execução cadastra um cliente novo, e algumas requisições usam a cliente Ana dos dados iniciais.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Clientes",
+      "item": [
+        {
+          "name": "Cadastrar cliente",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// CPF válido e e-mail únicos a cada execução: 9 dígitos do timestamp + dígitos verificadores.",
+                  "const base = String(Date.now()).slice(-9);",
+                  "let cpf = base;",
+                  "for (let tamanho = 9; tamanho <= 10; tamanho++) {",
+                  "  let soma = 0;",
+                  "  for (let i = 0; i < tamanho; i++) soma += Number(cpf[i]) * (tamanho + 1 - i);",
+                  "  const resto = soma % 11;",
+                  "  cpf += resto < 2 ? 0 : 11 - resto;",
+                  "}",
+                  "pm.collectionVariables.set('cpf', cpf);",
+                  "pm.collectionVariables.set('email', 'cliente' + base + '@email.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test(\"CPF gravado só com dígitos\", () => pm.expect(json.cpf).to.match(/^\\d{11}$/));",
+                  "pm.collectionVariables.set('clienteId', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clientes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Diego Lima\",\n  \"cpf\": \"{{cpf}}\",\n  \"email\": \"{{email}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Cadastrar cliente (CPF repetido)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clientes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Outro\",\n  \"cpf\": \"{{cpf}}\",\n  \"email\": \"outro{{email}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Cadastrar cliente (CPF inválido)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Mensagem do CPF\", () => pm.expect(pm.response.json().mensagem).to.include(\"CPF inválido\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clientes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Teste\",\n  \"cpf\": \"123.456.789-00\",\n  \"email\": \"teste@email.com\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Listar clientes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const ana = pm.response.json().find(c => c.email === 'ana@email.com');",
+                  "pm.test(\"Ana existe (dados iniciais)\", () => pm.expect(ana).to.be.ok);",
+                  "pm.collectionVariables.set('anaId', ana.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clientes"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Contas",
+      "item": [
+        {
+          "name": "Abrir conta corrente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Começa zerada e ativa\", () => { pm.expect(json.saldo).to.eql(0); pm.expect(json.status).to.eql(\"ATIVA\"); });",
+                  "pm.collectionVariables.set('contaId', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": \"{{clienteId}}\",\n  \"tipo\": \"CORRENTE\",\n  \"limite\": 500\n}"
+            }
+          }
+        },
+        {
+          "name": "Abrir conta corrente (segunda)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": \"{{clienteId}}\",\n  \"tipo\": \"CORRENTE\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Depositar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Saldo após = 1000\", () => pm.expect(pm.response.json().saldoApos).to.eql(1000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contas/{{contaId}}/depositos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contas",
+                "{{contaId}}",
+                "depositos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor\": 1000.0,\n  \"descricao\": \"Salário\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Pagar conta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Débito\", () => pm.expect(pm.response.json().natureza).to.eql(\"DEBITO\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contas/{{contaId}}/pagamentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contas",
+                "{{contaId}}",
+                "pagamentos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"Conta de luz\",\n  \"valor\": 120.0,\n  \"categoria\": \"CONTAS\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Sacar (saldo insuficiente)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Mensagem\", () => pm.expect(pm.response.json().mensagem).to.include(\"Saldo insuficiente\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contas/{{contaId}}/saques",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contas",
+                "{{contaId}}",
+                "saques"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor\": 5000.0\n}"
+            }
+          }
+        },
+        {
+          "name": "Extrato (últimos 30 dias)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Dois lançamentos\", () => pm.expect(pm.response.json().lancamentos).to.have.length(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contas/{{contaId}}/extrato",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contas",
+                "{{contaId}}",
+                "extrato"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Alterar limite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Novo limite\", () => pm.expect(pm.response.json().limite).to.eql(300));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contas/{{contaId}}/limite",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contas",
+                "{{contaId}}",
+                "limite"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"limite\": 300.0\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pix",
+      "item": [
+        {
+          "name": "Cadastrar chave e-mail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('chave', pm.response.json().valor);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pix/chaves",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pix",
+                "chaves"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contaId\": \"{{contaId}}\",\n  \"tipo\": \"EMAIL\",\n  \"valor\": \"{{email}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Cadastrar chave CPF de outra pessoa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pix/chaves",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pix",
+                "chaves"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contaId\": \"{{contaId}}\",\n  \"tipo\": \"CPF\",\n  \"valor\": \"529.982.247-25\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Consultar chave",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Mostra o nome e o CPF mascarado\", () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.titularNome).to.eql(\"Diego Lima\");",
+                  "  pm.expect(json.titularCpf).to.include(\"***\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/pix/chaves/consulta?chave={{chave}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pix",
+                "chaves",
+                "consulta"
+              ],
+              "query": [
+                {
+                  "key": "chave",
+                  "value": "{{chave}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Contas da Ana",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const corrente = pm.response.json().find(c => c.tipo === 'CORRENTE' && c.status === 'ATIVA');",
+                  "pm.collectionVariables.set('anaContaId', corrente.id);",
+                  "pm.collectionVariables.set('anaContaNumero', corrente.numero);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contas?clienteId={{anaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contas"
+              ],
+              "query": [
+                {
+                  "key": "clienteId",
+                  "value": "{{anaId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Enviar Pix (Ana -> novo cliente)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Comprovante\", () => { pm.expect(json.meio).to.eql(\"PIX\"); pm.expect(json.destinoNome).to.eql(\"Diego Lima\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pix",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pix"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contaOrigemId\": \"{{anaContaId}}\",\n  \"chave\": \"{{chave}}\",\n  \"valor\": 50.0,\n  \"descricao\": \"Almoço\",\n  \"categoria\": \"ALIMENTACAO\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Enviar Pix (categoria que não é despesa)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pix",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pix"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contaOrigemId\": \"{{anaContaId}}\",\n  \"chave\": \"{{chave}}\",\n  \"valor\": 10.0,\n  \"categoria\": \"RECEITA\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Transferências",
+      "item": [
+        {
+          "name": "Transferir por número da conta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Saldo depois = 900\", () => pm.expect(pm.response.json().saldoAposEnvio).to.eql(900));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contaOrigemId\": \"{{contaId}}\",\n  \"agencia\": \"0001\",\n  \"numero\": \"{{anaContaNumero}}\",\n  \"valor\": 30.0,\n  \"descricao\": \"Devolvendo\",\n  \"categoria\": \"OUTROS\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Transferir para conta inexistente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contaOrigemId\": \"{{contaId}}\",\n  \"agencia\": \"0001\",\n  \"numero\": \"999999-9\",\n  \"valor\": 1.0\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Investimentos",
+      "item": [
+        {
+          "name": "Listar produtos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Quatro produtos\", () => pm.expect(pm.response.json()).to.have.length(4));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/investimentos/produtos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "investimentos",
+                "produtos"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Simular CDB por 1 ano",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"IR de 17,5% sobre R$ 115\", () => pm.expect(pm.response.json().valorLiquido).to.eql(1094.88));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/investimentos/simulacao?produto=CDB_LIQUIDEZ_DIARIA&valor=1000&dias=365",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "investimentos",
+                "simulacao"
+              ],
+              "query": [
+                {
+                  "key": "produto",
+                  "value": "CDB_LIQUIDEZ_DIARIA"
+                },
+                {
+                  "key": "valor",
+                  "value": "1000"
+                },
+                {
+                  "key": "dias",
+                  "value": "365"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Aplicar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('investimentoId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/investimentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "investimentos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contaId\": \"{{contaId}}\",\n  \"produto\": \"CDB_LIQUIDEZ_DIARIA\",\n  \"valor\": 100.0\n}"
+            }
+          }
+        },
+        {
+          "name": "Aplicar abaixo do mínimo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/investimentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "investimentos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contaId\": \"{{contaId}}\",\n  \"produto\": \"LCI_90\",\n  \"valor\": 100.0\n}"
+            }
+          }
+        },
+        {
+          "name": "Resgatar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Resgatado\", () => pm.expect(pm.response.json().status).to.eql(\"RESGATADO\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/investimentos/{{investimentoId}}/resgatar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "investimentos",
+                "{{investimentoId}}",
+                "resgatar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Resgatar de novo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/investimentos/{{investimentoId}}/resgatar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "investimentos",
+                "{{investimentoId}}",
+                "resgatar"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Relatórios",
+      "item": [
+        {
+          "name": "Resumo (painel) da Ana",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Seis meses de fluxo\", () => pm.expect(pm.response.json().fluxoMensal).to.have.length(6));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clientes/{{anaId}}/resumo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clientes",
+                "{{anaId}}",
+                "resumo"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Gastos do mês do novo cliente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Conta de luz + transferência\", () => pm.expect(json.total).to.eql(150));",
+                  "pm.test(\"Contas e serviços é a maior\", () => pm.expect(json.categorias[0].categoria).to.eql(\"CONTAS\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clientes/{{clienteId}}/gastos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clientes",
+                "{{clienteId}}",
+                "gastos"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Encerrar conta com saldo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contas/{{contaId}}/encerrar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contas",
+                "{{contaId}}",
+                "encerrar"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "cpf",
+      "value": ""
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "clienteId",
+      "value": ""
+    },
+    {
+      "key": "anaId",
+      "value": ""
+    },
+    {
+      "key": "contaId",
+      "value": ""
+    },
+    {
+      "key": "chave",
+      "value": ""
+    },
+    {
+      "key": "anaContaId",
+      "value": ""
+    },
+    {
+      "key": "anaContaNumero",
+      "value": ""
+    },
+    {
+      "key": "investimentoId",
+      "value": ""
+    }
+  ]
+}

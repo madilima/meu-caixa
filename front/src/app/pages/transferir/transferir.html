@@ -1,0 +1,267 @@
+<header class="pagina-cabecalho">
+  <div>
+    <h1>Pix e transferências</h1>
+    <p class="subtitulo">Envie dinheiro pela chave Pix ou pelo número da conta.</p>
+  </div>
+  <div class="segmentos" role="group" aria-label="Tipo de operação">
+    <button type="button" [class.ativo]="aba === 'pix'" [attr.aria-pressed]="aba === 'pix'" (click)="escolherAba('pix')">Pix</button>
+    <button type="button" [class.ativo]="aba === 'transferencia'" [attr.aria-pressed]="aba === 'transferencia'" (click)="escolherAba('transferencia')">Transferência</button>
+    <button type="button" [class.ativo]="aba === 'chaves'" [attr.aria-pressed]="aba === 'chaves'" (click)="escolherAba('chaves')">Minhas chaves</button>
+  </div>
+</header>
+
+<app-avisos [avisos]="avisos" />
+
+<div class="grade-lateral">
+  <div>
+    @if (!contasAtivas().length) {
+      <section class="card">
+        <p class="vazio-bloco">Abra uma conta em "Contas e extrato" para enviar dinheiro.</p>
+      </section>
+    } @else if (comprovante(); as comprovante) {
+      <section class="card">
+        <div class="card-conteudo comprovante">
+          <span class="comprovante-icone"><app-icone nome="check" [tamanho]="26" /></span>
+          <h2 style="margin-top: 12px">{{ comprovante.meio === 'PIX' ? 'Pix enviado' : 'Transferência feita' }}</h2>
+          <div class="comprovante-valor">{{ comprovante.valor | currency }}</div>
+          <p class="subtitulo">{{ comprovante.dataHora | date: "dd/MM/yyyy 'às' HH:mm:ss" }}</p>
+          <dl>
+            <dt>Para</dt>
+            <dd>{{ comprovante.destinoNome }}<br /><span class="detalhe" style="margin: 0">{{ comprovante.destinoConta }}</span></dd>
+            <dt>De</dt>
+            <dd>{{ comprovante.origemNome }}<br /><span class="detalhe" style="margin: 0">{{ comprovante.origemConta }}</span></dd>
+            <dt>Categoria</dt>
+            <dd>{{ comprovante.categoria | rotulo }}</dd>
+            <dt>Saldo depois</dt>
+            <dd class="valor">{{ comprovante.saldoAposEnvio | currency }}</dd>
+            <dt>Código</dt>
+            <dd class="mono">{{ comprovante.codigo }}</dd>
+          </dl>
+          <div class="acoes-formulario" style="justify-content: center">
+            <button (click)="recomecar()">Nova operação</button>
+          </div>
+        </div>
+      </section>
+    } @else if (aba === 'pix') {
+      <section class="card">
+        <div class="card-cabecalho">
+          <div>
+            <h2>{{ destinatario() ? 'Quanto você quer enviar?' : 'Para quem vai o Pix?' }}</h2>
+            <p>{{ destinatario() ? 'Confira o destinatário antes de confirmar' : 'CPF, e-mail, celular ou chave aleatória' }}</p>
+          </div>
+        </div>
+
+        @if (destinatario(); as destino) {
+          <form class="card-conteudo" (ngSubmit)="enviarPix()">
+            <div class="destinatario">
+              <span class="avatar">{{ iniciais(destino.titularNome) }}</span>
+              <div class="celula-principal">
+                <strong>{{ destino.titularNome }}</strong>
+                <span>CPF {{ destino.titularCpf }} · Conta {{ destino.contaTipo | rotulo }} {{ destino.numero }}</span>
+              </div>
+              <button type="button" class="fantasma pequeno" style="margin-left: auto" (click)="destinatario.set(null)">Trocar</button>
+            </div>
+            <div class="campos">
+              <label>
+                Valor (R$)
+                <input name="valor" type="number" min="0.01" step="0.01" [(ngModel)]="pix.valor" required placeholder="0,00" />
+              </label>
+              <label>
+                Mensagem (opcional)
+                <input name="descricao" maxlength="60" [(ngModel)]="pix.descricao" placeholder="Ex.: Almoço" />
+              </label>
+              @if (!paraMinhaConta()) {
+                <label>
+                  Categoria do gasto
+                  <select name="categoria" [(ngModel)]="pix.categoria">
+                    @for (categoria of categorias; track categoria) {
+                      <option [value]="categoria">{{ categoria | rotulo }}</option>
+                    }
+                  </select>
+                </label>
+              }
+            </div>
+            @if (paraMinhaConta()) {
+              <p class="ajuda">Pix entre suas contas: sem limites e não conta como gasto.</p>
+            }
+            <div class="acoes-formulario">
+              <button type="submit"><app-icone nome="pix" [tamanho]="16" /> Enviar Pix</button>
+            </div>
+          </form>
+        } @else {
+          <form class="card-conteudo" (ngSubmit)="consultarChave()">
+            <div class="campos">
+              <label>
+                Sair da conta
+                <select name="origem" [(ngModel)]="pix.origemId">
+                  @for (conta of contasAtivas(); track conta.id) {
+                    <option [ngValue]="conta.id">{{ conta.tipo | rotulo }} {{ conta.numero }} · {{ conta.saldoDisponivel | currency }} disponível</option>
+                  }
+                </select>
+              </label>
+              <label>
+                Chave Pix
+                <input name="chave" [(ngModel)]="pix.chave" required placeholder="email@exemplo.com, (51) 99999-8888…" />
+              </label>
+            </div>
+            @if (sugestoes().length) {
+              <p class="ajuda">Chaves de outros clientes, para testar:</p>
+              <div class="sugestoes">
+                @for (chave of sugestoes(); track chave.id) {
+                  <button type="button" (click)="usarSugestao(chave)">{{ chave.valor }}</button>
+                }
+              </div>
+            }
+            <div class="acoes-formulario">
+              <button type="submit">Continuar</button>
+            </div>
+          </form>
+        }
+      </section>
+    } @else if (aba === 'transferencia') {
+      <section class="card">
+        <div class="card-cabecalho">
+          <div>
+            <h2>Transferência por conta</h2>
+            <p>Para qualquer conta do Meu Caixa, pela agência e número</p>
+          </div>
+        </div>
+        <form class="card-conteudo" (ngSubmit)="transferir()">
+          <div class="campos">
+            <label>
+              Sair da conta
+              <select name="origem" [(ngModel)]="transferencia.origemId">
+                @for (conta of contasAtivas(); track conta.id) {
+                  <option [ngValue]="conta.id">{{ conta.tipo | rotulo }} {{ conta.numero }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              Agência
+              <input name="agencia" [(ngModel)]="transferencia.agencia" required maxlength="4" />
+            </label>
+            <label>
+              Conta (com dígito)
+              <input name="numero" [(ngModel)]="transferencia.numero" required placeholder="100003-9" />
+            </label>
+            <label>
+              Valor (R$)
+              <input name="valor" type="number" min="0.01" step="0.01" [(ngModel)]="transferencia.valor" required />
+            </label>
+            <label>
+              Descrição (opcional)
+              <input name="descricao" maxlength="60" [(ngModel)]="transferencia.descricao" />
+            </label>
+            <label>
+              Categoria do gasto
+              <select name="categoria" [(ngModel)]="transferencia.categoria">
+                @for (categoria of categorias; track categoria) {
+                  <option [value]="categoria">{{ categoria | rotulo }}</option>
+                }
+              </select>
+            </label>
+          </div>
+          <p class="ajuda">Entre contas do mesmo titular a categoria é ignorada: não conta como gasto.</p>
+          <div class="acoes-formulario">
+            <button type="submit"><app-icone nome="transferir" [tamanho]="16" /> Transferir</button>
+          </div>
+        </form>
+      </section>
+    } @else {
+      <section class="card">
+        <div class="card-cabecalho">
+          <div>
+            <h2>Minhas chaves Pix</h2>
+            <p>Até 5 chaves por conta. Cada chave aponta para uma única conta.</p>
+          </div>
+        </div>
+        <div class="tabela-container">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Tipo</th>
+                <th scope="col">Chave</th>
+                <th scope="col">Conta</th>
+                <th scope="col"><span class="sr-only">Ações</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (chave of minhasChaves(); track chave.id) {
+                <tr>
+                  <td><span class="tag">{{ chave.tipo | rotulo }}</span></td>
+                  <td class="mono">{{ chave.valor }}</td>
+                  <td>{{ chave.contaTipo | rotulo }} {{ chave.contaNumero }}</td>
+                  <td class="acoes">
+                    <button class="fantasma pequeno icone-so" [attr.aria-label]="'Excluir chave ' + chave.valor" (click)="excluirChave(chave)">
+                      <app-icone nome="lixeira" [tamanho]="16" />
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="4" class="vazio">Nenhuma chave cadastrada</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <form class="card-conteudo" style="border-top: 1px solid var(--borda)" (ngSubmit)="cadastrarChave()">
+          <h3 style="margin-bottom: 12px">Cadastrar chave</h3>
+          <div class="campos">
+            <label>
+              Conta
+              <select name="conta" [(ngModel)]="novaChave.contaId">
+                @for (conta of contasAtivas(); track conta.id) {
+                  <option [ngValue]="conta.id">{{ conta.tipo | rotulo }} {{ conta.numero }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              Tipo
+              <select name="tipo" [(ngModel)]="novaChave.tipo">
+                @for (tipo of tiposChave; track tipo) {
+                  <option [value]="tipo">{{ tipo | rotulo }}</option>
+                }
+              </select>
+            </label>
+            @if (novaChave.tipo !== 'ALEATORIA') {
+              <label>
+                Chave
+                <input name="valor" [(ngModel)]="novaChave.valor" required
+                  [placeholder]="novaChave.tipo === 'CPF' ? 'Seu CPF' : novaChave.tipo === 'EMAIL' ? 'voce@email.com' : '(51) 99999-8888'" />
+              </label>
+            }
+          </div>
+          @if (novaChave.tipo === 'ALEATORIA') {
+            <p class="ajuda">A chave aleatória é gerada pelo banco.</p>
+          }
+          <div class="acoes-formulario">
+            <button type="submit"><app-icone nome="mais" [tamanho]="16" /> Cadastrar</button>
+          </div>
+        </form>
+      </section>
+    }
+  </div>
+
+  <aside class="card">
+    <div class="card-cabecalho">
+      <h2>Regras de segurança</h2>
+    </div>
+    <ul class="regras">
+      <li>
+        <app-icone nome="relogio" />
+        <div><strong>Pix noturno</strong><span>Das 20h às 6h, até R$ 1.000 por Pix.</span></div>
+      </li>
+      <li>
+        <app-icone nome="escudo" />
+        <div><strong>Limite diário</strong><span>Até R$ 5.000 em Pix por dia, por conta.</span></div>
+      </li>
+      <li>
+        <app-icone nome="contas" />
+        <div><strong>Entre suas contas</strong><span>Sem limites, e não entra nos seus gastos.</span></div>
+      </li>
+      <li>
+        <app-icone nome="alerta" />
+        <div><strong>Confira antes de enviar</strong><span>Mostramos o nome e parte do CPF de quem vai receber.</span></div>
+      </li>
+    </ul>
+  </aside>
+</div>
